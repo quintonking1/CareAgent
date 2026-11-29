@@ -40,7 +40,7 @@ describe("CareAgent tool loop", () => {
     expect(reply.trace!.steps.map((s) => s.tool)).toEqual(["get_readings", "get_medications"]);
     expect(events.map((e) => e.type)).toEqual(["input", "step", "step", "delta", "done"]);
     // The model sees who is talking.
-    expect(llm.seen[0].at(-1)).toMatchObject({ role: "user", content: "Maya Hayes: How has Dad been sleeping?" });
+    expect(llm.seen[0].at(-1)).toMatchObject({ role: "user", content: "Lucia Hayes: How has Dad been sleeping?" });
   });
 
   it("replaces text written before tool calls with the final answer", async () => {

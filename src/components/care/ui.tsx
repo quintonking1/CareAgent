@@ -3,7 +3,7 @@
 import { ArrowUp, Check, Sparkle } from "lucide-react";
 import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
-import type { Step } from "@/lib/care-demo";
+import type { Step } from "@/store/types";
 
 // Small building blocks for the phone-first home. Colors come from the care tokens in globals.css.
 
@@ -158,7 +158,7 @@ export function UserBubble({ children }: { children: React.ReactNode }) {
 export function RadioRow({ name, checked, onChange, title, sub }: { name: string; checked: boolean; onChange: () => void; title: string; sub: string }) {
   return (
     <label className={cn("flex cursor-pointer items-center gap-3 rounded-2xl p-4", checked ? "border-2 border-ink" : "border border-line-strong")}>
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="size-5 accent-ink" />
+      <input type="radio" name={name} checked={checked} onChange={onChange} aria-label={`${title}, ${sub}`} className="size-5 accent-ink" />
       <span className="flex-1">
         <span className="block text-[15px] font-bold">{title}</span>
         <span className="mt-0.5 block text-[13px] text-ink-2">{sub}</span>

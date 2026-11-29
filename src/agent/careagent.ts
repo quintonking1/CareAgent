@@ -24,8 +24,12 @@ export type AgentInput =
 // buttons are the approval), so the agent only gets read tools and answers in plain text.
 export type Surface = { kind: "chat" } | { kind: "ask"; context?: string };
 
+// Read tools run on their own. Write tools (book_appointment, submit_refill, share_brief, draft_note)
+// only return a pending action, which the app turns into an approval button.
 export const ASK_TOOLS = new Set([
-  "get_care_profile", "get_readings", "get_alerts", "get_medications", "get_appointments", "get_providers", "zocdoc_search_slots",
+  "get_care_profile", "get_alerts", "get_medications", "get_appointments", "get_providers",
+  "get_vitals", "search_availability", "lookup_rx", "search_pharmacies", "read_label",
+  "book_appointment", "submit_refill", "share_brief", "draft_note",
 ]);
 
 export interface RunOptions {
@@ -84,7 +88,7 @@ export async function runAgent({ db, careProfileId, input, llm, onEvent = () => 
   const toolDefs = surface.kind === "ask" ? TOOL_DEFS.filter((d) => ASK_TOOLS.has(d.function.name)) : TOOL_DEFS;
   const allowed = new Set(toolDefs.map((d) => d.function.name));
 
-  const ctx: ToolCtx = { db, profile, blocks: [], actorId: input.kind === "message" ? input.userId : input.actorId };
+  const ctx: ToolCtx = { db, profile, blocks: [], actions: [], actorId: input.kind === "message" ? input.userId : input.actorId };
   const steps: TraceStep[] = [];
   // Text the model writes before calling tools is a preamble: streamed live, replaced by the final answer.
   let text = "";
@@ -135,8 +139,10 @@ export async function runAgent({ db, careProfileId, input, llm, onEvent = () => 
           const tool = allowed.has(call.name) ? TOOLS[call.name] : undefined;
           if (!tool) throw new ToolError(`unknown tool ${call.name}`);
           const before = ctx.blocks.length;
+          const beforeActions = ctx.actions.length;
           result = await tool.run(args, ctx);
           for (const block of ctx.blocks.slice(before)) onEvent({ type: "block", block });
+          for (const action of ctx.actions.slice(beforeActions)) onEvent({ type: "action", action });
         } catch (e) {
           ok = false;
           if (!(e instanceof ToolError) && !(e instanceof SyntaxError)) throw e;

@@ -98,13 +98,25 @@ export interface StatusLine {
   at: string;
 }
 
-// Wire format streamed from /api/chat (one JSON object per line).
+// A write tool's result: the agent proposes, the UI shows an approval button, and only a tap runs it.
+export type PendingActionKind = "book_appointment" | "submit_refill" | "share_brief" | "draft_note";
+export interface PendingAction {
+  id: string;
+  kind: PendingActionKind;
+  label: string; // the button, e.g. "Book Thu 10 AM"
+  note: string; // the line under it, e.g. "Tapping Book is your approval. Nothing is booked until you do."
+  summary: string; // one plain sentence describing what will happen
+  payload: Record<string, unknown>;
+}
+
+// Wire format streamed from the agent routes (one JSON object per line).
 export type StreamEvent =
   | { type: "input"; message: SerializedMessage }
   | { type: "step"; step: TraceStep }
   | { type: "delta"; text: string }
   | { type: "reset" }
   | { type: "block"; block: Block }
+  | { type: "action"; action: PendingAction }
   | { type: "done"; message: SerializedMessage }
   | { type: "error"; text: string }
   // A decision was recorded but the agent didn't run (waiting on someone else, or offline).

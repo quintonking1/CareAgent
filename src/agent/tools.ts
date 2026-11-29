@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db";
 import * as s from "@/db/schema";
 import { DAILY_METRICS, METRIC_INFO, type Metric } from "@/fakes/wearables";
-import type { Block } from "@/lib/blocks";
+import type { Block, PendingAction } from "@/lib/blocks";
 import { DAY_MS, dateKey, now } from "@/lib/clock";
 import { alertBlock, series } from "@/lib/thread";
 import { getVitals } from "@/lib/overview";
@@ -15,6 +15,7 @@ import { messaging } from "@/fakes/messaging";
 import { zocdoc, ZocdocError } from "@/fakes/zocdoc";
 import { DISCLAIMER, wellnessViolation, wordCount } from "./safety";
 import type { ToolDef } from "./llm";
+import { SERVICE_TOOLS } from "./service-tools";
 
 type Profile = typeof s.careProfiles.$inferSelect;
 
@@ -25,9 +26,11 @@ export interface ToolCtx {
   blocks: Block[];
   // The person whose message or approval started this run, if any.
   actorId?: number;
+  // Actions the agent proposed this run (write tools never execute; they land here as approval buttons).
+  actions: PendingAction[];
 }
 
-interface Tool {
+export interface Tool {
   description: string;
   parameters: Record<string, unknown>;
   label: (args: Record<string, unknown>) => string;
@@ -480,6 +483,8 @@ export const TOOLS: Record<string, Tool> = {
     },
   },
 };
+
+Object.assign(TOOLS, SERVICE_TOOLS);
 
 export const TOOL_DEFS: ToolDef[] = Object.entries(TOOLS).map(([name, t]) => ({
   type: "function",

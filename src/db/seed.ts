@@ -17,8 +17,8 @@ export function seedDemo(db: Db) {
   ]) db.delete(t).run();
   resetState(); // fake services' bookings, calendar, outbox, device files
 
-  const [maya, david, robert] = db.insert(s.users).values([
-    { name: "Maya Hayes", email: "maya@example.com" },
+  const [lucia, david, robert] = db.insert(s.users).values([
+    { name: "Lucia Hayes", email: "lucia@example.com" },
     { name: "David Hayes", email: "david@example.com" },
     { name: "Robert Hayes", email: "robert@example.com" },
   ]).returning().all();
@@ -36,7 +36,7 @@ export function seedDemo(db: Db) {
   }).returning().get();
 
   db.insert(s.memberships).values([
-    { userId: maya.id, careProfileId: profile.id, role: "primary_caregiver" },
+    { userId: lucia.id, careProfileId: profile.id, role: "primary_caregiver" },
     { userId: david.id, careProfileId: profile.id, role: "co_caregiver" },
     { userId: robert.id, careProfileId: profile.id, role: "parent" },
   ]).run();
@@ -62,7 +62,7 @@ export function seedDemo(db: Db) {
   ingestHistory(db, profile.id, 30);
 
 
-  return { profileId: profile.id, mayaId: maya.id };
+  return { profileId: profile.id, mayaId: lucia.id };
 }
 
 // The demo the phone-first home shows: the base family plus Dad's 5-day resting heart rate rise

@@ -25,11 +25,11 @@ beforeEach(() => {
   ({ profileId } = seedDemo(db));
   const users = db.select().from(schema.users).all();
   const id = (first: string) => users.find((u) => u.name.startsWith(first))!.id;
-  ids = { maya: id("Maya"), david: id("David"), robert: id("Robert") };
+  ids = { maya: id("Lucia"), david: id("David"), robert: id("Robert") };
 });
 
 const profile = () => db.select().from(schema.careProfiles).where(eq(schema.careProfiles.id, profileId)).get()!;
-const ctx = (): ToolCtx => ({ db, profile: profile(), blocks: [], actorId: ids.maya });
+const ctx = (): ToolCtx => ({ db, profile: profile(), blocks: [], actions: [], actorId: ids.maya });
 const tool = (name: string, args: Record<string, unknown>) => TOOLS[name].run(args, ctx());
 const firstPatelSlot = () => zocdoc.searchSlots("zd_pcp_001", now(), 14)[0];
 
@@ -164,7 +164,7 @@ describe("the agent's booking loop", () => {
           const { appointment_id } = JSON.parse(String(messages.at(-1)!.content));
           return use(
             call("add_to_family_calendar", { appointment_id }),
-            call("notify_care_circle", { text: "Maya booked Robert with Dr. Patel." }),
+            call("notify_care_circle", { text: "Lucia booked Robert with Dr. Patel." }),
             call("show_appointment_card", { appointment_id }),
           );
         },
@@ -179,7 +179,7 @@ describe("the agent's booking loop", () => {
     expect(appt.zocdocConfirmation).toMatch(/^ZD-/);
     expect(familyCalendar.list()).toHaveLength(1);
     expect(familyCalendar.list()[0].attendees).toContain("David Hayes");
-    expect(messaging.inbox(ids.david).map((m) => m.text)).toEqual(["Maya booked Robert with Dr. Patel."]);
+    expect(messaging.inbox(ids.david).map((m) => m.text)).toEqual(["Lucia booked Robert with Dr. Patel."]);
     expect(messaging.inbox(ids.maya)).toEqual([]); // the actor isn't notified of their own action
     expect(zocdoc.searchSlots("zd_pcp_001", now(), 14).map((s) => s.slotId)).not.toContain(s2.slotId);
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
