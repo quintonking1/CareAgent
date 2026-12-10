@@ -15,7 +15,7 @@ export type SheetState =
   | { kind: "refill"; medId: string }
   | { kind: "chart" }
   | { kind: "month" }
-  | { kind: "ask"; title: string; context: string; first?: string }
+  | { kind: "ask"; title: string; context: string; first?: string; vital?: "hr" | "sleep" | "spo2" | "steps" }
   | { kind: "note" };
 
 export interface UiState { hydrated: boolean; sheet: SheetState | null; demoOpen: boolean }

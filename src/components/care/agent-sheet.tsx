@@ -114,14 +114,27 @@ export function ChipRow({ chips, disabled }: { chips: ChipSpec[]; disabled?: boo
 
 // Questions asked in this sheet and the agent's answers, with its steps while it works. When the agent
 // proposes an action (a write tool), it shows as an approval button: only a tap runs it.
-export function AskThread({ turns, onApprove }: { turns: AskTurn[]; onApprove?: (a: PendingAction) => Promise<void> | void }) {
+export function AskThread({ turns, onApprove, onRetry, beforeAnswer }: {
+  turns: AskTurn[];
+  onRetry?: (t: AskTurn) => void;
+  onApprove?: (a: PendingAction) => Promise<void> | void;
+  beforeAnswer?: (t: AskTurn) => React.ReactNode; // e.g. the chart a question is about
+}) {
   return (
     <>
       {turns.map((t) => (
         <div key={t.id} className="flex flex-col gap-3">
           <UserBubble>{t.question}</UserBubble>
+          {beforeAnswer?.(t)}
           {t.pending && !t.answer && <AgentProgress steps={t.steps} />}
-          {t.answer && <AgentMessage><p className="whitespace-pre-line">{t.answer}</p></AgentMessage>}
+          {t.answer && <AgentMessage><p data-testid={t.pending ? undefined : "agent-answer"} className="whitespace-pre-line">{t.answer}</p></AgentMessage>}
+          {t.error && (
+            <div role="alert" className="rounded-[18px] border border-coral-line bg-coral-tint p-4 text-coral-ink">
+              <p className="text-sm font-semibold">CareAgent couldn&apos;t answer.</p>
+              <p className="mt-1 text-sm">{t.error}</p>
+              {onRetry && <button type="button" onClick={() => onRetry(t)} className="mt-2 min-h-11 text-sm font-semibold underline underline-offset-2">Try again</button>}
+            </div>
+          )}
           {t.actions.map((a) => <ProposedAction key={a.id} action={a} onApprove={onApprove} />)}
         </div>
       ))}

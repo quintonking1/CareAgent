@@ -52,6 +52,6 @@
 
 ---
 
-**If something goes wrong:** `/demo` → **Reset demo data** and trigger the scenario again. If the API key is missing, the alert still posts but chat will show the agent as offline.
+**If something goes wrong:** `/demo` → **Reset demo data** and trigger the scenario again. CareAgent needs `OPENAI_API_KEY` in `.env`. Without it, every answer shows "CareAgent couldn't answer" with the reason.
 
 **If you have extra time:** trigger **Fall (no movement)** to show the urgent path. The agent shows Call 911 / Call Robert buttons and doesn't offer to book.

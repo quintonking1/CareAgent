@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { jump, watchConsole } from "./helpers";
+import { AGENT_TIMEOUT, agentAnswers, jump, watchConsole } from "./helpers";
 
 test("flow 1, card path: Book, pick a time, Booked page, home updates", async ({ page }) => {
   const noErrors = watchConsole(page);
@@ -50,8 +50,11 @@ test("flow 1, chart path: heart rate chart, month view, then find a time in the 
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByText("Last 14 days")).toBeVisible();
   await expect(sheet.getByText(/not a doctor/)).toBeVisible();
+  // The agent answers "Why is this flagged?" on its own, then the chip asks a second question
+  await expect(agentAnswers(sheet)).toHaveCount(1, { timeout: AGENT_TIMEOUT });
   await sheet.getByRole("button", { name: "What should I ask Dr. Lee?" }).click();
-  await expect(sheet.getByText(/They're already in the visit brief/)).toBeVisible();
+  await expect(agentAnswers(sheet)).toHaveCount(2, { timeout: AGENT_TIMEOUT });
+  await expect(sheet.getByRole("alert")).toHaveCount(0);
 
   await sheet.getByRole("button", { name: "Show me the month" }).click();
   await expect(sheet.getByText("30-day avg")).toBeVisible();

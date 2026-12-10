@@ -119,7 +119,7 @@ export type StreamEvent =
   | { type: "action"; action: PendingAction }
   | { type: "done"; message: SerializedMessage }
   | { type: "error"; text: string }
-  // A decision was recorded but the agent didn't run (waiting on someone else, or offline).
+  // A decision was recorded but the agent didn't run (waiting on someone else).
   | { type: "settled" };
 
 export interface SerializedMessage {

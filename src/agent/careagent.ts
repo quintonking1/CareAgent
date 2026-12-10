@@ -7,6 +7,7 @@ import { OpenAILLM, type ChatMsg, type LLM } from "./llm";
 import { wellnessViolation } from "./safety";
 import { systemPrompt } from "./system-prompt";
 import { ToolError } from "@/lib/errors";
+import { DemoResetError, resetPending } from "@/lib/demo-reset";
 import { TOOL_DEFS, TOOLS, toolLabel, type ToolCtx } from "./tools";
 
 // CareAgent: one agent, one system prompt, one tool loop. Every trigger (a chat message, a tapped
@@ -100,7 +101,9 @@ export async function runAgent({ db, careProfileId, input, llm, onEvent = () => 
   try {
     llm ??= new OpenAILLM();
     for (;;) {
+      if (resetPending()) throw new DemoResetError();
       const turn = await llm.turn(messages, toolDefs, (text) => onEvent({ type: "delta", text }));
+      if (resetPending()) throw new DemoResetError();
       if (!turn.toolCalls.length) {
         text = turn.content.trim() || preamble;
         // Code-level wellness check on the final reply; one chance to rewrite.
@@ -131,6 +134,7 @@ export async function runAgent({ db, careProfileId, input, llm, onEvent = () => 
 
       for (const call of turn.toolCalls) {
         if (steps.length >= MAX_TOOL_CALLS) throw new Error(`stopped after ${MAX_TOOL_CALLS} tool calls`);
+        if (resetPending()) throw new DemoResetError();
         let args: Record<string, unknown> = {};
         let result: unknown;
         let ok = true;
@@ -155,6 +159,8 @@ export async function runAgent({ db, careProfileId, input, llm, onEvent = () => 
       }
     }
   } catch (e) {
+    // The rows this run would write to are about to be deleted: stop without saving a reply.
+    if (e instanceof DemoResetError) throw e;
     error = e instanceof Error ? e.message : String(e);
   }
 

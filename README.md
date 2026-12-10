@@ -44,7 +44,7 @@ Everything you do is saved in the browser, so a refresh keeps it.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `OPENAI_API_KEY` | none | The agent. Without it the app still runs and questions get canned answers. Server-side only. |
+| `OPENAI_API_KEY` | none | Required: the agent. Without it, questions show "CareAgent couldn't answer" with the reason. Server-side only. |
 | `OPENAI_MODEL` | `gpt-4.1-mini` | Any OpenAI chat model with tool calling. |
 | `CAREAGENT_MOCKS` | `true` | Mock Zocdoc, Walgreens, Apple Watch and health records. `false` uses the real integrations, which aren't connected yet and fail with a clear error. |
 | `ANTHROPIC_API_KEY` | none | When set, the label reader sends photos to Claude (`claude-opus-5-5`, vision) and returns structured JSON. Otherwise it returns the mock reading. |

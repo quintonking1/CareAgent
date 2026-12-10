@@ -14,7 +14,7 @@ import type { CardAction } from "@/store/types";
 import { dayOfMonth, monthShort } from "@/lib/format";
 import { NeedsYouCard } from "./needs-you-card";
 import { AskBox, Logo } from "./ui";
-import { tilesFrom, VitalTile } from "./vital-tile";
+import { tilesFrom, vitalsIn, VitalTile } from "./vital-tile";
 
 const H2 = "text-xl font-semibold tracking-[-0.3px]";
 
@@ -96,7 +96,7 @@ export function Home() {
             {tiles.map((t) => (
               <VitalTile key={t.id} tile={t} onAsk={() => (t.id === "hr"
                 ? setUi({ sheet: { kind: "chart" } })
-                : setUi({ sheet: { kind: "ask", title: t.label, context: `${t.label} tile: ${t.value} ${t.unit}, ${t.usual}, ${t.chip}.`, first: `How is ${name}'s ${t.label.toLowerCase()} this week?` } }))} />
+                : setUi({ sheet: { kind: "ask", title: t.label, context: `${t.label} tile: ${t.value} ${t.unit}, ${t.usual}, ${t.chip}.`, first: `How is ${name}'s ${t.label.toLowerCase()} this week?`, vital: t.id } }))} />
             ))}
           </div>
         </section>
@@ -197,7 +197,7 @@ export function Home() {
       </div>
 
       <div className="sticky bottom-0 mt-auto bg-gradient-to-b from-white/0 via-white to-white px-4 pb-6 pt-3">
-        <AskBox placeholder="Message CareAgent" floating onSend={(text) => setUi({ sheet: { kind: "ask", title: "Home", context: homeContext, first: text } })} />
+        <AskBox placeholder="Message CareAgent" floating onSend={(text) => setUi({ sheet: { kind: "ask", title: "Home", context: homeContext, first: text, vital: vitalsIn(text)[0] } })} />
       </div>
     </div>
   );

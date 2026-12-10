@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// End-to-end tests run the real app on its own port, with mocks on, no model keys (so asks use the
-// canned answers) and a throwaway database and fake-service state.
+// End-to-end tests run the real app on its own port, with mocks on for the outside services, the real
+// OpenAI agent (OPENAI_API_KEY from .env), and a throwaway database and fake-service state.
 const PORT = 3100;
 
 export default defineConfig({
@@ -19,13 +19,12 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: `next dev -p ${PORT}`,
+    command: `sh scripts/dev.sh -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
       CAREAGENT_MOCKS: "true",
-      OPENAI_API_KEY: "",
       ANTHROPIC_API_KEY: "",
       DATABASE_URL: ".e2e/careagent.db",
       FAKES_STATE_DIR: ".e2e/state",

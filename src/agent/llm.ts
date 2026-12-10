@@ -19,9 +19,14 @@ export interface LLM {
   turn(messages: ChatMsg[], tools: ToolDef[], onDelta?: (text: string) => void): Promise<LLMTurn>;
 }
 
+export const MISSING_KEY = "OPENAI_API_KEY isn't set. Add it to .env and restart the server.";
+
 export class OpenAILLM implements LLM {
-  private client = new OpenAI();
-  constructor(private model = process.env.OPENAI_MODEL || "gpt-4.1-mini") {}
+  private client: OpenAI;
+  constructor(private model = process.env.OPENAI_MODEL || "gpt-4.1-mini") {
+    if (!hasModelKey()) throw new Error(MISSING_KEY);
+    this.client = new OpenAI();
+  }
 
   async turn(messages: ChatMsg[], tools: ToolDef[], onDelta?: (text: string) => void): Promise<LLMTurn> {
     const stream = await this.client.chat.completions.create({

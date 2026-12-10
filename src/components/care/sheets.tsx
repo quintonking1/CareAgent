@@ -15,6 +15,8 @@ import { AgentMessage, AgentProgress, AskThread, ChipRow, NotADoctor, SheetFoote
 import { RefillTiles } from "./needs-you-card";
 import { PrimaryButton, RadioRow, UserBubble } from "./ui";
 import { useAsk, type AskContext } from "./use-ask";
+import { VitalChart, vitalsIn, type VitalId } from "./vital-tile";
+import type { Vitals } from "@/services/types";
 
 // One sheet for Flow 1, Flow 3, chart questions and notes. Which content shows comes from the
 // store's ui.sheet, so the frame stays mounted as the chart turns into the booking task.
@@ -31,7 +33,7 @@ export function SheetHost() {
       {shown?.kind === "month" && <MonthContent />}
       {shown?.kind === "booking" && <BookingContent />}
       {shown?.kind === "refill" && <RefillContent medId={shown.medId} />}
-      {shown?.kind === "ask" && <AskContent key={shown.title + shown.first} title={shown.title} context={shown.context} first={shown.first} />}
+      {shown?.kind === "ask" && <AskContent key={shown.title + shown.first} title={shown.title} context={shown.context} first={shown.first} vital={shown.vital} />}
       {shown?.kind === "note" && <NoteContent />}
     </SheetFrame>
   );
@@ -62,7 +64,11 @@ function ChartContent() {
   const approve = useApprove();
   const hr = v?.restingHr;
   const ctx: AskContext = { screen: "Resting heart rate chart sheet", subject: `${name}'s resting heart rate`, step: "14-day chart", details: hr ? `Today ${hr.today} bpm, usual ${hr.usual}, rising since ${hr.riseStarted}. Last 14 days: ${hr.last14.join(", ")}.` : "" };
-  const { turns, ask, busy } = useAsk(ctx);
+  const { turns, ask, retry, busy } = useAsk(ctx);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (hr && !asked.current) { asked.current = true; ask("Why is this flagged?"); }
+  }, [hr, ask]);
   if (!hr) return null;
   const { pts, y } = hrPath(hr.last14, 300, 60, 2);
   return (
@@ -76,18 +82,14 @@ function ChartContent() {
         </svg>
         <p className="mt-1 text-xs text-coral-ink">Dashed line is his usual, {hr.usual} bpm</p>
       </div>
-      <UserBubble>Why is this flagged?</UserBubble>
-      <AgentMessage>
-        <p>{name}&apos;s resting heart rate has climbed for 5 days, from his usual {hr.usual} to {hr.today} today.</p>
-        <p>His watch hasn&apos;t logged an irregular rhythm, and his sleep and steps are steady, so this isn&apos;t urgent. It&apos;s still worth a check with Dr. Lee, since he takes Lisinopril for blood pressure.</p>
-      </AgentMessage>
+      <AskThread turns={turns.slice(0, 1)} onRetry={retry} onApprove={approve} />
       <NotADoctor />
       <ChipRow disabled={busy} chips={[
         { label: "Show me the month", onClick: () => setUi({ sheet: { kind: "month" } }) },
         { label: "Book Dr. Lee", onClick: findTime },
         { label: "What should I ask Dr. Lee?", onClick: () => ask("What should I ask Dr. Lee?") },
       ]} />
-      <AskThread turns={turns} onApprove={approve} />
+      <AskThread turns={turns.slice(1)} onRetry={retry} onApprove={approve} />
     </SheetLayout>
   );
 }
@@ -99,7 +101,7 @@ function MonthContent() {
   const vals = hr?.last30 ?? [];
   const avg = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
   const ctx: AskContext = { screen: "Resting heart rate month view", subject: "resting heart rate, last 30 days", details: hr ? `30-day average ${avg}, highest ${Math.max(...vals)}, ${hr.daysAbove70} days at 70 or more, rise started ${hr.riseStarted}, usual ${hr.usual}.` : "" };
-  const { turns, ask, busy } = useAsk(ctx);
+  const { turns, ask, retry, busy } = useAsk(ctx);
   if (!hr) return null;
   const { pts, x, y } = hrPath(vals, 330, 150, 8);
   return (
@@ -123,14 +125,11 @@ function MonthContent() {
         <Stat label="Highest" value={String(Math.max(...vals))} />
         <Stat label="Days at 70+" value={String(hr.daysAbove70)} alert />
       </div>
-      <p className="rounded-2xl bg-soft p-3.5 text-sm leading-snug text-ink-body">
-        The rise started {hr.riseStarted}. His sleep and activity didn&apos;t change, so a visit with Dr. Lee is a sensible next step. Nothing here looks like an emergency.
-      </p>
       <ChipRow disabled={busy} chips={[
         { label: `What changed on ${hr.riseStarted}?`, onClick: () => ask(`What changed on ${hr.riseStarted}?`) },
         { label: "Keep watching for a week", onClick: () => ask("Keep watching for a week and tell me if it keeps rising.") },
       ]} />
-      <AskThread turns={turns} onApprove={approve} />
+      <AskThread turns={turns} onRetry={retry} onApprove={approve} />
     </SheetLayout>
   );
 }
@@ -159,7 +158,7 @@ function BookingContent() {
     step: task?.status === "ready" ? "Picking a time" : "Searching for times",
     details: slots.length ? `Open times: ${slots.map((s) => `${s.id} ${dayLabel(s.startTime)} ${timeLabel(s.startTime)}`).join("; ")}.` : "",
   };
-  const { turns, ask, busy } = useAsk(ctx);
+  const { turns, ask, retry, busy } = useAsk(ctx);
   if (!task) return null;
   const count = ["no", "one", "two", "three", "four", "five"][slots.length] ?? String(slots.length);
   const chips: ChipSpec[] = task.status !== "ready"
@@ -216,7 +215,7 @@ function BookingContent() {
         </>
       )}
       <ChipRow chips={chips} disabled={busy} />
-      <AskThread turns={turns} onApprove={approve} />
+      <AskThread turns={turns} onRetry={retry} onApprove={approve} />
     </SheetLayout>
   );
 }
@@ -237,7 +236,7 @@ function RefillContent({ medId }: { medId: string }) {
     step: task?.status === "ready" ? "Ready to approve" : "Checking Walgreens",
     details: `${task?.rx?.refillsLeft ?? 2} refills left, ${supply}-day supply, copay ${copay}, ${med?.refill.method === "delivery" ? "delivery arrives Thu" : "pickup ready Wed"}.`,
   };
-  const { turns, ask, busy } = useAsk(ctx);
+  const { turns, ask, retry, busy } = useAsk(ctx);
   useEffect(() => { if (med?.refill.status === "due" && !task) startRefill(medId); }, [med, task, medId]);
   if (!med) return null;
   const supplyChip: ChipSpec = { label: supply === 90 ? "Back to a 30-day supply" : "Switch to a 90-day supply", onClick: () => setRefillSupply(medId, supply === 90 ? 30 : 90), active: supply === 90 };
@@ -286,29 +285,40 @@ function RefillContent({ medId }: { medId: string }) {
         </>
       )}
       <ChipRow chips={chips} disabled={busy} />
-      <AskThread turns={turns} onApprove={approve} />
+      <AskThread turns={turns} onRetry={retry} onApprove={approve} />
     </SheetLayout>
   );
 }
 
 // ---------- Ask (composer and other tiles) ----------
 
-function AskContent({ title, context, first }: { title: string; context: string; first?: string }) {
+function AskContent({ title, context, first, vital }: { title: string; context: string; first?: string; vital?: VitalId }) {
   const approve = useApprove();
   const name = useCare(recipientName);
-  const { turns, ask, busy } = useAsk({ screen: title === "Home" ? "Home page" : `${title} tile`, details: context });
+  const vitals = useCare((s) => s.vitals);
+  const { turns, ask, retry, busy } = useAsk({ screen: title === "Home" ? "Home page" : `${title} tile`, details: context + (vitals ? ` ${vitalsContext(vitals)}` : "") });
   const asked = useRef(false);
   useEffect(() => {
     if (first && !asked.current) { asked.current = true; ask(first); }
   }, [first, ask]);
+  // Every chart a question mentions shows once, above the answer to the first question that mentions it.
+  // The chart the sheet was opened for sits at the top instead.
+  const shownAt = new Map<VitalId, number>();
+  for (const t of turns) for (const id of vitalsIn(t.question)) if (id !== vital && !shownAt.has(id)) shownAt.set(id, t.id);
   const suggestions = [`Is ${name} okay this week?`, "What should I ask Dr. Lee?"].filter((q) => q !== first && !turns.some((t) => t.question === q));
   return (
     <SheetLayout title="CareAgent" via={title} scrollKey={turns.map((t) => t.answer + t.actions.length).join()}
       footer={<SheetFooter placeholder="Ask CareAgent" onAsk={ask} busy={busy} />}>
-      <AskThread turns={turns} onApprove={approve} />
+      {vital && vitals && <VitalChart id={vital} vitals={vitals} />}
+      <AskThread turns={turns} onRetry={retry} onApprove={approve} beforeAnswer={(t) => vitals && [...shownAt].filter(([, at]) => at === t.id).map(([id]) => <VitalChart key={id} id={id} vitals={vitals} />)} />
       {!busy && <ChipRow chips={suggestions.map((q) => ({ label: q, onClick: () => ask(q) }))} />}
     </SheetLayout>
   );
+}
+
+// The numbers behind every homepage chart, so the agent can talk about whichever one is on screen.
+function vitalsContext(v: Vitals) {
+  return `Charts on screen use: resting HR last 14 days ${v.restingHr.last14.join(", ")} (usual ${v.restingHr.usual}); sleep hours this week ${v.sleepHours.week.join(", ")} (usual ${v.sleepHours.usual}); blood oxygen % this week ${v.spo2.week.join(", ")} (usual ${v.spo2.usual}); steps this week ${v.steps.week.join(", ")} (usual ${v.steps.usual}).`;
 }
 
 // ---------- Note to Dr. Patel after a fall ----------
@@ -317,7 +327,7 @@ function NoteContent() {
   const [text, setText] = useState(fallNoteTemplate);
   const draft = useCare((s) => s.noteDraft);
   const approve = useApprove();
-  const { turns, ask, busy } = useAsk({ screen: "Note to Dr. Patel sheet", task: "Tell Dr. Patel's office about the fall", details: `Current draft: ${text}` });
+  const { turns, ask, retry, busy } = useAsk({ screen: "Note to Dr. Patel sheet", task: "Tell Dr. Patel's office about the fall", details: `Current draft: ${text}` });
   const sent = draft?.status === "sent";
   return (
     <SheetLayout title="Note to Dr. Patel" via="Her office, through the patient portal" scrollKey={turns.map((t) => t.answer).join()}
@@ -334,7 +344,7 @@ function NoteContent() {
         { label: "Make it shorter", onClick: () => ask("Make the note shorter. Use draft_note so I can send it.") },
         { label: "Ask for a call back", onClick: () => ask("Rewrite the note to ask for a call back. Use draft_note so I can send it.") },
       ]} />
-      <AskThread turns={turns} onApprove={approve} />
+      <AskThread turns={turns} onRetry={retry} onApprove={approve} />
     </SheetLayout>
   );
 }

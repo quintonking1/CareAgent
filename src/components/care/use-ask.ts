@@ -2,7 +2,6 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { PendingAction, StreamEvent } from "@/lib/blocks";
-import { cannedAnswer } from "@/lib/canned";
 import type { Step } from "@/store/types";
 
 export interface AskTurn {
@@ -12,7 +11,7 @@ export interface AskTurn {
   steps: Step[];
   actions: PendingAction[]; // proposals from write tools, shown as approval buttons
   pending: boolean;
-  offline?: boolean;
+  error?: string; // why the agent couldn't answer; the thread shows it with Try again
 }
 
 // What the sheet tells the agent about where the question was asked.
@@ -23,7 +22,7 @@ export const contextLine = (c: AskContext) =>
     .filter(Boolean).join(" ");
 
 // Sends a question to the agent with the sheet's context, streaming its tool steps, its answer and any
-// pending actions. Falls back to a canned answer when the agent is offline or the request fails.
+// pending actions. If the agent can't answer, the turn shows the real reason and can be retried.
 export function useAsk(context: AskContext) {
   const [turns, setTurns] = useState<AskTurn[]>([]);
   const nextId = useRef(1);
@@ -34,11 +33,16 @@ export function useAsk(context: AskContext) {
 
   const ask = useCallback(async (question: string) => {
     const id = nextId.current++;
-    setTurns((ts) => [...ts, { id, question, answer: "", steps: [{ label: "Looking at Dad's data", state: "work" }], actions: [], pending: true }]);
-    const fallback = () => update(id, (t) => ({ ...t, answer: cannedAnswer(question), steps: [], pending: false, offline: true }));
+    // Neutral until the agent actually reads his data: each tool it calls replaces this with its own step
+    // ("Reading his Apple Watch data"), so general questions never claim to be checking Dad's data.
+    setTurns((ts) => [...ts, { id, question, answer: "", steps: [{ label: "Thinking", state: "work" }], actions: [], pending: true }]);
+    const fail = (why: string) => update(id, (t) => ({ ...t, steps: [], pending: false, error: why }));
     try {
       const res = await fetch("/api/care/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: question, context: line }) });
-      if (!res.ok || !res.body) return fallback();
+      if (!res.ok || !res.body) {
+        const body = await res.json().catch(() => null) as { error?: string } | null;
+        return fail(body?.error ?? `The server answered ${res.status}.`);
+      }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = "";
@@ -66,15 +70,20 @@ export function useAsk(context: AskContext) {
             finished = true;
             update(id, (t) => ({ ...t, answer: e.message.content, steps: t.steps.filter((s) => s.state === "done"), pending: false }));
           } else if (e.type === "error" && !finished) {
-            return fallback();
+            return fail(e.text);
           }
         }
       }
-      if (!finished) fallback();
-    } catch {
-      fallback();
+      if (!finished) fail("The answer stopped before it finished.");
+    } catch (err) {
+      fail(err instanceof Error ? err.message : "Couldn't reach CareAgent.");
     }
   }, [line]);
 
-  return { turns, ask, busy };
+  const retry = useCallback((t: AskTurn) => {
+    setTurns((ts) => ts.filter((x) => x.id !== t.id));
+    return ask(t.question);
+  }, [ask]);
+
+  return { turns, ask, retry, busy };
 }

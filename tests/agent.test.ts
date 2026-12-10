@@ -148,12 +148,23 @@ describe("code-enforced guardrails", () => {
   });
 });
 
-describe("offline fallback", () => {
-  it("still posts alerts to the thread without a model key", async () => {
+describe("alerts and the model key", () => {
+  it("wakes the agent for each alert", async () => {
     const { alerts } = applyScenario(db, profileId, "fall_no_movement");
-    await announceAlerts(db, alerts);
+    await announceAlerts(db, alerts, new ScriptedLLM([say("Dad may have fallen. Call him now.")]));
     const thread = getThread(db, profileId);
     expect(thread.map((m) => m.role)).toEqual(["event", "assistant"]);
-    expect(thread[1].blocks[0]).toMatchObject({ type: "alert", severity: "urgent" });
+    expect(thread[1].content).toBe("Dad may have fallen. Call him now.");
+  });
+
+  it("says the key is missing instead of answering without the model", async () => {
+    const key = process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    try {
+      const { reply } = await runAgent({ db, careProfileId: profileId, input: { kind: "message", userId: mayaId, text: "How is Dad?" } });
+      expect(reply.trace!.error).toMatch(/OPENAI_API_KEY isn't set/);
+    } finally {
+      if (key !== undefined) process.env.OPENAI_API_KEY = key;
+    }
   });
 });

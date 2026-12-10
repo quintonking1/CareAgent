@@ -1,9 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // Fails the test on any console error or uncaught exception.
 export function watchConsole(page: Page) {
   const errors: string[] = [];
-  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource.*503/.test(m.text())) errors.push(m.text()); });
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(e.message));
   return () => expect(errors, "console errors").toEqual([]);
 }
@@ -21,3 +21,7 @@ export async function jump(page: Page, label: string) {
 export const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMB/6XkU8kAAAAASUVORK5CYII=", "base64",
 );
+
+// Answers come from the real OpenAI agent, so give them time and check that one arrived, not its wording.
+export const AGENT_TIMEOUT = 45_000;
+export const agentAnswers = (sheet: Locator) => sheet.getByTestId("agent-answer");
